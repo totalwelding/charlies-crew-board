@@ -209,6 +209,7 @@ table.st th{font-size:13px;color:var(--muted)}
 <main>
  <section id="v-board">
   <div class="share" id="myPts" hidden style="border-color:var(--ok)"></div>
+  <div class="share" id="briefBox" hidden style="border-color:var(--teal2)"></div>
   <div class="share" id="phoneBox" style="border-color:var(--teal2)"></div>
   <div class="share" id="share"></div>
   <div class="score" id="score"></div>
@@ -308,6 +309,7 @@ table.st th{font-size:13px;color:var(--muted)}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-functions-compat.js"></script>
 <script>
 {
 const SLOTS=[["morning","Morning","coffee, brekkie, check-outs"],["arvo","Arvo","hang out, movie, drinks"],["evening","Evening","check-ins 5–10pm, dinner"],["anytime","Anytime","whenever suits"]];
@@ -745,6 +747,7 @@ function start(){
  on(db.doc("settings/social"),s=>{SOC=s.exists?s.data():{};render()});
  on(db.collection("reviews").orderBy("date","desc").limit(40),s=>{RFEED=s.docs.map(d=>Object.assign({id:d.id},d.data()));render()});
  on(db.doc("settings/phone"),s=>{PHONE=s.exists?s.data():{};render()});
+ on(db.doc("brief/today"),s=>{BRIEF=s.exists?s.data():null;renderBrief()});
  on(db.collection("phonelog").orderBy("at","desc").limit(150),s=>{PLOG=s.docs.map(d=>d.data()).reverse();CALLS=CRAW.map(normCall);render()});
  on(db.collection("calls").limit(300),s=>{CRAW=s.docs.map(d=>d.data());CALLS=CRAW.map(normCall).filter(c=>c.at).sort((a,b)=>b.at.localeCompare(a.at));render()});
  on(db.collection("maint"),s=>{MT={};s.docs.forEach(d=>MT[d.id]=d.data());render()});
@@ -753,6 +756,21 @@ function start(){
  seedMaint();
  on(db.collection("promo"),s=>{PROMO={};s.docs.forEach(d=>PROMO[d.id]=d.data());watchTalk();render()});
 }
+/* ---- Today from Cloudbeds: check-outs, arrivals, tomorrow, overdue (written by the morningBrief function) ---- */
+let BRIEF=null;
+function renderBrief(){const box=$("briefBox");if(!box)return;const b=BRIEF;if(!b){box.hidden=true;return}box.hidden=false;
+ const stale=b.date!==TODAY;
+ const who=g=>`${esc(g.name)}${g.people>1?` <small>${g.people} people</small>`:""}${g.nights?` <small>${g.nights} night${g.nights>1?"s":""}</small>`:""}${g.from?` <small>${esc(g.from)}</small>`:""}`;
+ const sec=(h,list,tip)=>`<h3 style="margin:10px 0 4px;font:600 17px Fredoka,sans-serif">${h} (${list.length})</h3>${tip?`<p class="note" style="margin:0 0 4px">${tip}</p>`:""}${list.length?`<ul style="margin:0;padding-left:20px">${list.map(g=>`<li>${who(g)}</li>`).join("")}</ul>`:`<p class="note" style="margin:0">None.</p>`}`;
+ const t=b.updated&&b.updated.toDate?b.updated.toDate().toLocaleTimeString("en-AU",{hour:"numeric",minute:"2-digit"}):"";
+ box.innerHTML=`<h2 style="margin:0">Today from Cloudbeds</h2><p class="note" style="margin:2px 0 0">${stale?"Not updated yet today. ":""}${t?"Updated "+t:""}${b.inHouse?` · ${b.inHouse} bookings in house`:""}</p>`
+ +sec("Checking out",b.leaving||[],"Strip and relist beds by midday."+(b.left?` ${b.left} already checked out.`:""))
+ +sec("Arriving",b.arriving||[],"Check-in 5–10pm.")
+ +sec("Tomorrow",b.tomorrow||[])
+ +((b.overdue||[]).length?sec("Needs sorting",b.overdue,"Stay ended but still checked in. Extend or check out in Cloudbeds."):"")
+ +(isMgr()?`<button type="button" class="b" id="briefGo" style="margin-top:10px">Refresh from Cloudbeds</button>`:"");
+ const go=$("briefGo");if(go)go.onclick=async()=>{go.disabled=true;go.textContent="Refreshing…";try{await firebase.app().functions("australia-southeast1").httpsCallable("refreshBrief")()}catch(e){alertBox("Couldn't refresh: "+(e.message||e))}go.disabled=false;go.textContent="Refresh from Cloudbeds"}}
+function alertBox(m){const box=$("briefBox");if(box)box.insertAdjacentHTML("beforeend",`<p class="note" style="color:var(--bad,#c4452c)">${esc(m)}</p>`)}
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 /* ---- Phone alerts: missed calls, reception phone on silent, phone not picked up ---- */
 let TOKSAVED=false;
