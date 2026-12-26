@@ -768,8 +768,8 @@ function renderBrief(){const box=$("briefBox");if(!box)return;const b=BRIEF;if(!
  +sec("Arriving",b.arriving||[],"Check-in 5–10pm.")
  +sec("Tomorrow",b.tomorrow||[])
  +((b.overdue||[]).length?sec("Needs sorting",b.overdue,"Stay ended but still checked in. Extend or check out in Cloudbeds."):"")
- +(isMgr()?`<button type="button" class="b" id="briefGo" style="margin-top:10px">Refresh from Cloudbeds</button>`:"");
- const go=$("briefGo");if(go)go.onclick=async()=>{go.disabled=true;go.textContent="Refreshing…";try{await firebase.app().functions("australia-southeast1").httpsCallable("refreshBrief")()}catch(e){alertBox("Couldn't refresh: "+(e.message||e))}go.disabled=false;go.textContent="Refresh from Cloudbeds"}}
+ +`<p class="note" style="margin-top:8px">Updates by itself at 6am and 2pm.</p>`;
+ }
 function alertBox(m){const box=$("briefBox");if(box)box.insertAdjacentHTML("beforeend",`<p class="note" style="color:var(--bad,#c4452c)">${esc(m)}</p>`)}
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 /* ---- Phone alerts: missed calls, reception phone on silent, phone not picked up ---- */
