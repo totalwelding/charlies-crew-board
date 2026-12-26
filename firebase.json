@@ -1,9 +1,0 @@
-{
-  "functions": [
-    {
-      "source": "functions",
-      "codebase": "brief",
-      "runtime": "nodejs20"
-    }
-  ]
-}
