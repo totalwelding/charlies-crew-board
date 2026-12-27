@@ -763,12 +763,12 @@ function renderBrief(){const box=$("briefBox");if(!box)return;const b=BRIEF;if(!
  const who=g=>`${esc(g.name)}${g.people>1?` <small>${g.people} people</small>`:""}${g.nights?` <small>${g.nights} night${g.nights>1?"s":""}</small>`:""}${g.from?` <small>${esc(g.from)}</small>`:""}`;
  const sec=(h,list,tip)=>`<h3 style="margin:10px 0 4px;font:600 17px Fredoka,sans-serif">${h} (${list.length})</h3>${tip?`<p class="note" style="margin:0 0 4px">${tip}</p>`:""}${list.length?`<ul style="margin:0;padding-left:20px">${list.map(g=>`<li>${who(g)}</li>`).join("")}</ul>`:`<p class="note" style="margin:0">None.</p>`}`;
  const t=b.updated&&b.updated.toDate?b.updated.toDate().toLocaleTimeString("en-AU",{hour:"numeric",minute:"2-digit"}):"";
- box.innerHTML=`<h2 style="margin:0">Today from Cloudbeds</h2><p class="note" style="margin:2px 0 0">${stale?"Not updated yet today. ":""}${t?"Updated "+t:""}${b.inHouse?` · ${b.inHouse} bookings in house`:""}</p>`
+ box.innerHTML=`<div style="flex:1 1 100%;min-width:0"><h2 style="margin:0">Today from Cloudbeds</h2><p class="note" style="margin:2px 0 0">${stale?"Not updated yet today. ":""}${t?"Updated "+t:""}${b.inHouse?` · ${b.inHouse} bookings in house`:""}</p>`
  +sec("Checking out",b.leaving||[],"Strip and relist beds by midday."+(b.left?` ${b.left} already checked out.`:""))
  +sec("Arriving",b.arriving||[],"Check-in 5–10pm.")
  +sec("Tomorrow",b.tomorrow||[])
  +((b.overdue||[]).length?sec("Needs sorting",b.overdue,"Stay ended but still checked in. Extend or check out in Cloudbeds."):"")
- +`<p class="note" style="margin-top:8px">Updates by itself at 6am and 2pm.</p>`;
+ +`<p class="note" style="margin-top:8px">Updates by itself at 6am and 2pm.</p></div>`;
  }
 function alertBox(m){const box=$("briefBox");if(box)box.insertAdjacentHTML("beforeend",`<p class="note" style="color:var(--bad,#c4452c)">${esc(m)}</p>`)}
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
