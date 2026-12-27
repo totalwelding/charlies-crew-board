@@ -186,6 +186,39 @@ table.st th{font-size:13px;color:var(--muted)}
 .srow{display:flex;align-items:center;gap:10px;font-size:14.5px;font-weight:700;margin:6px 0}.srow span:first-child{min-width:130px}
 @media(prefers-reduced-motion:reduce){.bar .prog i{transition:none}}
 #fbBox[hidden],#guestBar[hidden],#fbBtn[hidden]{display:none!important}
+
+/* ===== New layout (preview): clean light look + bottom nav ===== */
+:root,:root[data-theme=dark]{color-scheme:light!important;--bg:#f4f4f2;--card:#ffffff;--ink:#1f1f1f;--muted:#6b6b6b;--line:#e3e3e0;--teal:#1f1f1f;--teal2:#3a3a3a}
+body{background:var(--bg);padding-bottom:84px}
+h1,h2,h3{font-family:"Nunito Sans",system-ui,sans-serif;font-weight:700}
+.top{background:#fff;color:var(--ink);padding:12px max(4vw,14px);border-bottom:1px solid var(--line)}
+.top h1{font-size:22px}.top h1 small{opacity:1;color:var(--muted);font-size:13px}
+.hlogo{height:40px;filter:none}@media(max-width:600px){.hlogo{height:34px}.brand h1{font-size:20px}}
+.me{background:var(--bg)}.me button{background:var(--ink);color:#fff}
+nav.tabs,.tabname{display:none!important}
+#myPts,#v-board>#score{display:none!important}
+.share,.hand,.card,.tile,.ev,.tc,.day,form.add{border-radius:12px;box-shadow:none}
+.share{border:1px solid var(--line)!important}.share[hidden]{display:none!important}
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:60;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+.bnav button{border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:700;color:var(--muted);min-height:52px;justify-content:center;border-radius:10px}
+.bnav button .bi{font-size:20px;line-height:1}
+.bnav button.on{color:var(--ink);background:var(--bg)}
+.td-head{display:flex;justify-content:space-between;align-items:baseline;margin:4px 0 10px}.td-head small{color:var(--muted);font-weight:700}
+.td-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+@media(min-width:700px){.td-tiles{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.td-t{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}.td-t b{display:block;font-size:22px;line-height:1.2}.td-t span{font-size:12px;color:var(--muted);font-weight:700}
+.td-t.warn{background:#fdf3dc;border-color:#ecd8a6}.td-t.warn span,.td-t.warn b{color:#7a5200}
+.td-line{display:flex;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px;margin-bottom:6px}
+.td-wb{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 12px;margin:12px 0 16px}
+.td-wb h2{font-size:17px;margin:10px 0 4px}
+.td-row{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;border-top:1px solid var(--line);padding:8px 0;font-size:14px}.td-row:first-of-type{border-top:0}
+.td-row>span{color:var(--muted);font-weight:700}
+.td-row ul{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:4px 6px}.td-row li{background:var(--bg);border-radius:999px;padding:2px 10px}
+.td-row li i{font-style:normal;color:var(--ok);font-weight:700;margin-left:4px}
+.more-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.more-grid button{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:14px;text-align:left;font-weight:700;min-height:64px}
+.more-grid button small{display:block;color:var(--muted);font-weight:600;font-size:12.5px}
+.soon{background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:14px;margin-bottom:10px}.soon h3{font-size:16px;margin:0 0 4px}.soon p{margin:0;color:var(--muted);font-size:14px}
 </style>
 </head>
 <body>
@@ -203,11 +236,17 @@ table.st th{font-size:13px;color:var(--muted)}
   <button type="button" data-tab="team" role="tab" aria-label="Team" title="Team"><span class="ti" aria-hidden="true">👥</span><span class="tl">Team</span><span class="ts">Team</span></button>
   <button type="button" data-tab="vols" role="tab" aria-label="Hosts (managers)" title="Hosts (managers)" hidden id="volTab"><span class="ti" aria-hidden="true">🙋</span><span class="tl">Hosts</span><span class="ts">Vols</span></button>
   <button type="button" data-tab="score" role="tab" aria-label="Scoreboard" title="Scoreboard"><span class="ti" aria-hidden="true">📊</span><span class="tl">Scoreboard</span><span class="ts">Score</span></button>
+  <button type="button" data-tab="chat" role="tab" aria-label="Chat" title="Chat"><span class="ti" aria-hidden="true">💬</span></button>
+  <button type="button" data-tab="more" role="tab" aria-label="More" title="More"><span class="ti" aria-hidden="true">⋯</span></button>
  </nav>
 </header>
 <div class="tabname" id="tabName">Today's board</div>
 <main>
  <section id="v-board">
+  <div class="td-head"><h2 style="font-size:20px">Charlie's Crew</h2><small id="tdDate"></small></div>
+  <div class="td-tiles" id="tdTiles"></div>
+  <div id="tdLines"></div>
+  <section class="td-wb" id="tdWb"></section>
   <div class="share" id="myPts" hidden style="border-color:var(--ok)"></div>
   <div class="share" id="briefBox" hidden style="border-color:var(--teal2)"></div>
   <div class="share" id="phoneBox" style="border-color:var(--teal2)"></div>
@@ -215,7 +254,7 @@ table.st th{font-size:13px;color:var(--muted)}
   <div class="score" id="score"></div>
   <section class="hand"><h2>Handover</h2><div id="notes"><p class="note" style="margin:0">No notes yet today.</p></div><form id="addNote"><textarea id="noteTxt" rows="2" placeholder="Anything the next person should know? Guest issues, things broken, what's left to do." aria-label="Handover note"></textarea><button class="b go" type="submit">Post</button></form></section>
   <section class="hand" id="socialBox"></section>
-  <section class="hand"><h2>Posted about the hostel</h2><p class="note" style="margin:0 0 8px">Posted a good time at Charlie's on your own TikTok, Insta or Facebook, or spotted a guest's post? Add it here. Your own posts about the hostel are the best advertising there is. Only posts about the hostel count.</p><div class="posts" id="posts"></div><h3 style="margin:14px 0 0;font:600 17px Fredoka,sans-serif">Crew socials</h3><p class="note" style="margin:2px 0 0">Follow each other, and like, share and tag each other's hostel posts.</p><div class="crewsoc" id="crewsoc"></div><form class="hform" id="myHandles"><input id="hIg" placeholder="Your Insta @" aria-label="Your Instagram handle"><input id="hTt" placeholder="Your TikTok @" aria-label="Your TikTok handle"><input id="hFb" placeholder="Your Facebook name or link" aria-label="Your Facebook"><button class="b" type="submit">Save my socials</button></form><h3 style="margin:16px 0 6px;font:600 17px Fredoka,sans-serif">Add a post</h3><form class="pform" id="addPost"><select id="pPlat" aria-label="Where"><option>Instagram</option><option>TikTok</option><option>Facebook</option><option>Google</option><option>Other</option></select><select id="pType" aria-label="Type"><option>Post</option><option>Reel</option><option>Story</option></select><select id="pEv" aria-label="Which meal or trip"><option value="">Not about an event</option></select><input id="pLink" placeholder="Paste the link (optional)" aria-label="Link"><button class="b" type="button" id="pShot">Add screenshot</button><button class="b go" type="submit">Post it</button></form></section>
+  <section class="hand" id="postedBox"><h2>Posted about the hostel</h2><p class="note" style="margin:0 0 8px">Posted a good time at Charlie's on your own TikTok, Insta or Facebook, or spotted a guest's post? Add it here. Your own posts about the hostel are the best advertising there is. Only posts about the hostel count.</p><div class="posts" id="posts"></div><h3 style="margin:14px 0 0;font:600 17px Fredoka,sans-serif">Crew socials</h3><p class="note" style="margin:2px 0 0">Follow each other, and like, share and tag each other's hostel posts.</p><div class="crewsoc" id="crewsoc"></div><form class="hform" id="myHandles"><input id="hIg" placeholder="Your Insta @" aria-label="Your Instagram handle"><input id="hTt" placeholder="Your TikTok @" aria-label="Your TikTok handle"><input id="hFb" placeholder="Your Facebook name or link" aria-label="Your Facebook"><button class="b" type="submit">Save my socials</button></form><h3 style="margin:16px 0 6px;font:600 17px Fredoka,sans-serif">Add a post</h3><form class="pform" id="addPost"><select id="pPlat" aria-label="Where"><option>Instagram</option><option>TikTok</option><option>Facebook</option><option>Google</option><option>Other</option></select><select id="pType" aria-label="Type"><option>Post</option><option>Reel</option><option>Story</option></select><select id="pEv" aria-label="Which meal or trip"><option value="">Not about an event</option></select><input id="pLink" placeholder="Paste the link (optional)" aria-label="Link"><button class="b" type="button" id="pShot">Add screenshot</button><button class="b go" type="submit">Post it</button></form></section>
   <p class="note">Every day, everyone grabs 1 shift (reception or bar), 2 social things and 2 cleaning things. No set hours: pick the ones that suit you, own them, tick them when they're done. A manager checks it off when it's up to standard.</p>
   <div class="bar"><div class="prog"><i id="progBar" style="width:0"></i></div><span id="progTxt">Loading today's board…</span></div>
   <div class="slots" id="slots"></div>
@@ -242,6 +281,7 @@ table.st th{font-size:13px;color:var(--muted)}
  </section>
  <section id="v-cal" hidden>
   <p class="note">Everything on, month by month: meals, adventures and maintenance. Tap a day to see it.</p>
+  <div class="btns" style="margin:0 0 10px"><button type="button" class="b" onclick="goTab2('coming')">🎉 Meals &amp; adventures coming up</button></div>
   <div class="wk"><button type="button" class="b" data-mo="-1" aria-label="Last month">‹</button><b id="moLbl"></b><button type="button" class="b" data-mo="1" aria-label="Next month">›</button><button type="button" class="b" data-mo="0">Today</button></div>
   <div class="legend"><span><i class="dot meal"></i>Meal</span><span><i class="dot adventure"></i>Adventure</span><span><i class="dot maint"></i>Maintenance</span></div>
   <div class="mgrid" id="mGrid"></div>
@@ -297,7 +337,31 @@ table.st th{font-size:13px;color:var(--muted)}
   <form class="statform" id="revForm"><b style="grid-column:1/-1;font:600 17px Fredoka,sans-serif">Review scores on each site</b><div id="revRows" style="display:contents"></div><button class="b go" type="submit" style="align-self:end">Save scores</button></form>
   <div class="scroll"><table class="st" id="statTbl"></table></div>
  </section>
+ <section id="v-chat" hidden>
+  <div class="soon"><h3>Crew group chat</h3><p>Coming soon: one chat for the whole crew, plus one-on-one chats, so nothing gets lost in WhatsApp.</p></div>
+  <div class="soon"><h3>Chat about an event</h3><p>Each meal and adventure already has its own chat. Open it from Calendar → Meals &amp; adventures coming up.</p><div class="btns" style="margin-top:8px"><button type="button" class="b" onclick="goTab2('coming')">Open coming up</button></div></div>
+ </section>
+ <section id="v-more" hidden>
+  <div class="more-grid">
+   <button type="button" onclick="goTab2('jobs')">✅ Jobs<small>Everyday jobs list</small></button>
+   <button type="button" onclick="goTab2('maint')">🔧 Fix-it<small>Maintenance &amp; needs fixing</small></button>
+   <button type="button" onclick="goTab2('score')">📊 Scoreboard<small>Beds, reviews, bar</small></button>
+   <button type="button" onclick="goTab2('coming')">🎉 Coming up<small>Meals, adventures, reels</small></button>
+   <button type="button" onclick="goTab2('vols')" id="moreVols" hidden>🙋 Hosts<small>Managers only</small></button>
+  </div>
+  <h2 style="font-size:18px;margin:4px 0 8px">Social media</h2><p class="note" style="margin:0 0 8px">Put something up once a day: Insta, Facebook, TikTok, Snapchat.</p><div id="moreSocial"></div>
+  <div class="soon"><h3>Community</h3><p>Ray's Soup Kitchen, Mondays 5pm · blood drive · rubbish pickup · Roseberry. Coming soon: sign-ups for each.</p></div>
+  <div class="soon"><h3>Procedures &amp; how-to</h3><p>Check in/out, pool cleaning, laundry, POS, cocktails, bar stock, cleaning bathrooms, animal tanks. Coming soon.</p></div>
+  <div class="soon"><h3>Adventures</h3><p>Lillies, Kroombit, Mt Larcom, Pikes Crossing, North West Island, Masthead, Curtis Island, Facing Island, kayaks, Mako, the Troopy. Coming soon.</p></div>
+ </section>
 </main>
+<nav class="bnav" id="bnav" aria-label="Main">
+ <button type="button" data-b="board" class="on"><span class="bi" aria-hidden="true">🏠</span>Today</button>
+ <button type="button" data-b="cal"><span class="bi" aria-hidden="true">📅</span>Calendar</button>
+ <button type="button" data-b="chat"><span class="bi" aria-hidden="true">💬</span>Chat</button>
+ <button type="button" data-b="team"><span class="bi" aria-hidden="true">👥</span>Team</button>
+ <button type="button" data-b="more"><span class="bi" aria-hidden="true">⋯</span>More</button>
+</nav>
 <input type="file" id="photoIn" accept="image/*" capture="environment" hidden><input type="file" id="shotIn" accept="image/*" hidden><input type="file" id="evPhotoIn" accept="image/*" hidden><input type="file" id="profIn" accept="image/*" hidden>
 <div class="gate" id="gate"><div><img src="crew-logo.png" alt="Charlie's Crew" style="height:160px;width:auto;margin-bottom:10px"><h1>Charlie's Crew Board</h1><p id="gateMsg">Gladstone Backpackers crew only. Sign in with your Google account.</p><button type="button" class="gbtn" id="signIn">Sign in with Google</button><p id="gateOut" style="margin-top:16px;font-size:14px" hidden><a href="#" id="signOut2" style="color:#fff">Use a different account</a></p></div></div>
 <div class="status" id="status" role="status"></div>
@@ -318,6 +382,28 @@ const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 const pad=n=>String(n).padStart(2,"0");
 const dkey=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const TODAY=dkey(new Date());
+const BNAVMAP={board:"board",cal:"cal",coming:"cal",chat:"chat",team:"team",jobs:"more",maint:"more",score:"more",vols:"more",more:"more"};
+function syncBnav(t){const k=BNAVMAP[t]||"more";document.querySelectorAll("#bnav button").forEach(x=>x.classList.toggle("on",x.dataset.b===k));const mv=document.getElementById("moreVols");if(mv)mv.hidden=!isMgr()}
+function goTab2(t){const b=document.querySelector(`.tabs [data-tab="${t}"]`);if(b)b.click();window.scrollTo(0,0)}
+(function(){const m=document.getElementById("moreSocial");["socialBox","postedBox"].forEach(id=>{const x=document.getElementById(id);if(m&&x)m.appendChild(x)})})();
+document.addEventListener("click",e=>{const b=e.target.closest("#bnav [data-b]");if(!b)return;goTab2(b.dataset.b)});
+const WB=[["7am",["Breakfast out","Start washing","Music on","Reception open","Cushions & chairs","TV on","Dinner, game & drinks special up"]],["10am",["Every guest checked out or extended","Breakfast packed up","Breakfast list for tomorrow","Keys returned or charged"]],["Midday",["Every bed paid for or cleaned & listed","Photo of every room + checklist","Property walkaround checklist","All washing done"]],["2pm",["Open bar","Check-ins","Music on","TV on","Games","Swim"]],["4–5pm",["Happy hour"]],["7pm",["Group dinner"]],["8pm",["Game night"]],["10pm",["Late check-ins organised","Everyone paid & checked in","Close bar"]]];
+function renderToday(){try{
+ const el=document.getElementById("tdTiles");if(!el)return;
+ document.getElementById("tdDate").textContent=new Date().toLocaleDateString("en-AU",{weekday:"short",day:"numeric",month:"short"});
+ const days=Object.keys(STATS).sort().reverse(),last=days.map(d=>[d,STATS[d]]).find(([,x])=>x.beds!=null&&x.total);
+ const occ=last?Math.round(last[1].beds/last[1].total*100)+"%":"—";
+ const BR=(()=>{try{return BRIEF}catch(e){return null}})(),b=(BR&&BR.date===TODAY)?BR:null,td=STATS[TODAY]||{};
+ const arr=b?(b.arriving||[]).length:(td.checkins??"—"),lev=b?(b.leaving||[]).length:(td.checkouts??"—"),due=b?(b.overdue||[]).length:"—";
+ const RA=revAvg(),rv=RA.avg!=null?RA.avg.toFixed(1):"—";
+ const y=new Date();y.setDate(y.getDate()-1);const ys=STATS[dkey(y)]||{};const bar=isMgr()&&ys.bar!=null&&ys.bar!==""?"$"+Math.round(+ys.bar).toLocaleString("en-AU"):"—";
+ const t=(v,l,c)=>`<div class="td-t${c?" "+c:""}"><span>${l}</span><b>${v}</b></div>`;
+ el.innerHTML=t(occ,"Beds paid")+t(arr,"Arriving")+t(lev,"Leaving")+t(due,"Due: pay or extend",due&&due!=="—"?"warn":"")+t(rv,"Reviews")+t(bar,"Bar yesterday");
+ const up=upcoming(),din=up.find(e=>e.kind==="meal"&&e.date===TODAY),adv=up.find(e=>e.kind==="adventure");
+ document.getElementById("tdLines").innerHTML=`<div class="td-line">🍽️ <span>${din?"Dinner "+esc(din.time||"7pm")+": "+esc(din.title):"Dinner 7pm: not set yet"}</span></div><div class="td-line">🚙 <span>${adv?"Next adventure: "+esc(adv.title)+" · "+esc(fmtDate(adv.date)):"Next adventure: nothing booked yet"}</span></div>`;
+ document.getElementById("tdWb").innerHTML=`<h2>Today's whiteboard</h2>`+WB.map(([h,items])=>`<div class="td-row"><span>${h}</span><ul>${items.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`).join("");
+}catch(err){console.warn("renderToday",err)}}
+
 document.getElementById("today").textContent="Gladstone Backpackers · "+new Date().toLocaleDateString("en-AU",{weekday:"long",day:"numeric",month:"long"});
 let me=null,AUTHU=null,ACCESS={},REQS=[];const OWNERS=["admin@gladstonebackpackers.com","luke@totalwelding.com.au"];
 let db=null,JOBS={},TPL={},EVS={},NOTES=[],STATS={},POSTS=[],HANDLES={},TALK={},TALKSUB={},PROMO={},ADS={},DL=true,OPENEV=new Set(),evPhotoFor=null,handDirty=false,shot=null,photoFor=null,CREW={names:["Luke","Hudson","Jake","Alli","Macey","Orr","Tiki"],managers:["Luke","Hudson","Jake"]},filter="all",seeded=false,gotJobs=false,gotTpl=false,readOnly=false;
@@ -326,7 +412,7 @@ const isMgr=()=>me&&CREW.managers.includes(me);
 let stT;function status(m,ms=2600){const s=$("status");s.textContent=m;s.style.display="block";clearTimeout(stT);if(ms)stT=setTimeout(()=>s.style.display="none",ms)}
 function askName(){if(!AUTHU)doSignIn();else status("Ask Luke to let you onto the crew.")}
 $("meBtn").addEventListener("click",()=>{if(SHARED){try{localStorage.removeItem("sharedWho")}catch(e){}me=null;pickWho();return}if(AUTHU&&confirm("Sign out?"))firebase.auth().signOut()});
-document.querySelector(".tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(!b)return;$("tabName").textContent=b.getAttribute("aria-label");document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));["board","coming","jobs","cal","maint","team","vols","score"].forEach(t=>$("v-"+t).hidden=t!==b.dataset.tab)});
+document.querySelector(".tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(!b)return;$("tabName").textContent=b.getAttribute("aria-label");document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));["board","coming","jobs","cal","maint","team","vols","score","chat","more"].forEach(t=>$("v-"+t).hidden=t!==b.dataset.tab);syncBnav(b.dataset.tab)});
 function recentPast(){const lim=new Date(Date.now()-14*864e5).toISOString().slice(0,10);return Object.entries(EVS).map(([id,e])=>({id,...e})).filter(e=>(e.date||"")<TODAY&&(e.date||"")>=lim).sort((a,b)=>(b.date||"").localeCompare(a.date||""))}
 function upcoming(){const now=TODAY;return Object.entries(EVS).map(([id,e])=>({id,...e})).filter(e=>(e.date||"")>=now).sort((a,b)=>(a.date||"").localeCompare(b.date||"")||(a.time||"").localeCompare(b.time||""))}
 const CATN={shift:"Shift",social:"Hosting",clean:"Cleaning",other:"Other"};
@@ -378,6 +464,7 @@ function jobCard(id,j){
  return `<article class="card${rec?" rec":""}${!j.owner&&!j.done?" open":""}${j.done?" done":""}"><div class="t">${j.time?`<span class="time">${esc(fmtT(j.time))}</span>`:""}${esc(j.title)}<span class="cat ${esc(catOf(j))}">${CATN[catOf(j)]}</span><span class="cat" title="Points when checked">${ptsOf(j)} pt${ptsOf(j)>1?"s":""}</span></div>${j.note?`<p class="d">${esc(j.note)}</p>`:""}${j.file&&/^data:application\/[\w.+-]+;base64,[A-Za-z0-9+/=]+$/.test(j.file.data||"")?`<p class="d"><a class="b" style="display:inline-block" download="${esc(j.file.name||"file")}" href="${j.file.data}">📎 Download ${esc(j.file.name||"file")}</a></p>`:""}${talk}${j.redo?`<p class="d" style="color:var(--coral)">Needs another go${j.redoBy?" ("+esc(j.redoBy)+")":""}</p>`:""}${j.photo?`<img class="ph" src="${esc(j.photo)}" alt="Photo of ${esc(j.title)} when done">${keepBtn("job|"+id)}`:""}<div>${who}</div>${st}${b.length?`<div class="btns">${b.join("")}</div>`:""}</article>`;
 }
 function render(){try{volTabUI()}catch(e){}
+ setTimeout(renderToday,0);
  const list=Object.entries(JOBS).sort((a,b)=>mins(a[1].time)-mins(b[1].time)||(a[1].order??99)-(b[1].order??99));
  const sl=list.filter(([,j])=>!j.multi),n=sl.length,done=sl.filter(([,j])=>j.done).length,taken=sl.filter(([,j])=>j.owner||j.done).length;
  $("progBar").style.width=n?Math.round(done/n*100)+"%":"0";
@@ -758,7 +845,7 @@ function start(){
 }
 /* ---- Today from Cloudbeds: check-outs, arrivals, tomorrow, overdue (written by the morningBrief function) ---- */
 let BRIEF=null;
-function renderBrief(){const box=$("briefBox");if(!box)return;const b=BRIEF;if(!b){box.hidden=true;return}box.hidden=false;
+function renderBrief(){setTimeout(renderToday,0);const box=$("briefBox");if(!box)return;const b=BRIEF;if(!b){box.hidden=true;return}box.hidden=false;
  const stale=b.date!==TODAY;
  const who=g=>`${esc(g.name)}${g.people>1?` <small>${g.people} people</small>`:""}${g.nights?` <small>${g.nights} night${g.nights>1?"s":""}</small>`:""}${g.from?` <small>${esc(g.from)}</small>`:""}`;
  const sec=(h,list,tip)=>`<h3 style="margin:10px 0 4px;font:600 17px Fredoka,sans-serif">${h} (${list.length})</h3>${tip?`<p class="note" style="margin:0 0 4px">${tip}</p>`:""}${list.length?`<ul style="margin:0;padding-left:20px">${list.map(g=>`<li>${who(g)}</li>`).join("")}</ul>`:`<p class="note" style="margin:0">None.</p>`}`;
