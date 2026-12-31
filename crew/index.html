@@ -348,6 +348,8 @@ function myName(){if(isW())return S.prev||roster().filter(n=>n!=='Luke')[0]||'';
 function isSocialRole(){const r=(S.social&&S.social.role)||'Macey';return myName().toLowerCase()===r.toLowerCase()}
 function isNightsRole(){const r=(S.social&&S.social.nightsRole)||'Crystal';return myName().toLowerCase()===r.toLowerCase()}
 function tabsFor(){return S.mgr||isW()?['Today','Jobs','Calendar','Social','Nights','Chat']:['Today','Jobs','Calendar',...(isSocialRole()?['Social']:[]),...(isNightsRole()?['Nights']:[]),'Chat']}
+function scT(k){const c=(S.cstats||{}).socialCounts;return c&&c[k]&&c[k].total!=null?c[k].total:null}
+function scV(k){const v=scT(k);return v==null?'–':v}
 function tLabel(t){return t==='Today'?'Dashboard':t==='Jobs'?'Today':t==='Mine'?'My jobs':t}
 function drawNav(){TABS=tabsFor();if(!TABS.includes(S.tab))S.tab='Today';$('nav').innerHTML=TABS.map(t=>`<button type="button" data-tab="${t}" ${S.tab===t?'aria-current="page"':''}>${IC[t]||IC.Jobs}<span>${tLabel(t)}</span></button>`).join('')}
 // ---- Social (socials, marketing & community role)
@@ -368,7 +370,7 @@ function vSocial(){const t=today();const so=S.social||{};const wk=wkKey(t);const
  const H=(so.handles||[]).slice(-40).reverse();
  const M=t.slice(0,7);const vh=S.events.filter(e=>e.type==='Venue hire'&&String(e.date).slice(0,7)===M);
  return `<div class="card"><h3 style="margin:0 0 4px">Socials, marketing & community</h3>
- <div class="kp k3" style="margin:10px 0 0"><div><b>${ten(cs.socialHostel)}</b><span>Social · hostel</span></div><div><b>${ten(cs.socialBar)}</b><span>Social · bar</span></div><div><b>$${vh.length*200}</b><span>Venue hire reward (${vh.length}) this month</span></div></div></div>
+ <div class="kp k3" style="margin:10px 0 0"><div><b>${scV('hostel')}</b><span>Social · hostel</span></div><div><b>${scV('bar')}</b><span>Social · bar</span></div><div><b>$${vh.length*200}</b><span>Venue hire reward (${vh.length}) this month</span></div></div></div>
  <div class="card"><h3 style="margin:0 0 2px">Before, during and after each adventure</h3>${advH}</div>
  <div class="card"><h3 style="margin:0 0 4px">This week\u2019s scorecard</h3>${score}</div>
  <div class="card"><h3 style="margin:0 0 4px">Today</h3>${daily}</div>
@@ -417,11 +419,11 @@ function crewDash(){const M=monthInfo();const cs=S.cstats||{};const tg=S.targets
  const om=[{v:lo,c:'#10202f',t:lo+'% goal'},{v:hi,c:'var(--ok)',t:hi+'% prizes'}];
  return `<div class="card"><h3 style="font-size:20px">${hi_}${me?', '+esc(me):''}</h3>
  <h3 class="bizh"><img class="lg-gb" src="${LOGO_GB}" alt="">Gladstone Backpackers<span class="tag">${esc(cs.asOf||'')}</span></h3>
- ${row([big(cs.outToday,'Out'),big(cs.extToday,'Extend'),big(cs.inToday,'In'),big(S.events.filter(e=>e.type==='Community'&&String(e.date).slice(0,7)===M.key&&e.date<=t).length,'Community'),big(ten(cs.socialHostel),'Social')])}
+ ${row([big(cs.outToday,'Out'),big(cs.extToday,'Extend'),big(cs.inToday,'In'),big(S.events.filter(e=>e.type==='Community'&&String(e.date).slice(0,7)===M.key&&e.date<=t).length,'Community'),big(scV('hostel'),'Social')])}
  ${(()=>{const R=cs.reviews||{};const RC=cs.reviewCounts||{};const sites=[['Google','google'],['Airbnb','airbnb'],['Booking','booking'],['Expedia','expedia'],['H/world','hostelworld'],['TripAdv','tripadvisor'],['Agoda','agoda']];return `<div class="kp" style="grid-template-columns:repeat(${sites.length},minmax(0,1fr));gap:4px;margin:0 0 10px">${sites.map(([l,k])=>{const v=R[k];return `<div style="min-width:0;white-space:nowrap;overflow:hidden"><b style="font-size:13px;color:${v==null?'inherit':v<9?'var(--hot)':'var(--ok)'}">${v==null?'–':(Math.round(v*10)/10)+'/10'}</b><span style="font-size:9px">${l}</span></div>`}).join('')}</div>`})()}
  ${line('Today',occT,om,oc(occT))}${line('Week',occW,om,oc(occW))}${line('Month',occM,om,oc(occM))}</div>
  <div class="card"><h3 class="bizh"><img class="lg-cb" src="${LOGO_CB}" alt="">Charlie's Bar<span class="tag">${esc(cs.barAsOf||'')}</span></h3>
- ${row([big(venue,'Venue hire'),big(meals,'Meals'),big(ten(cs.socialBar),'Social')])}
+ ${row([big(venue,'Venue hire'),big(meals,'Meals'),big(scV('bar'),'Social')])}
  ${row([big(ten(cs.googleScore),'Google reviews'),big(cs.googleNew,'New Google reviews')])}
  ${line('Today',barT,[{v:100,c:'#10202f',t:'Target'}],bc(barT))}${line('Week',barW,[{v:100,c:'#10202f',t:'Target'}],bc(barW))}${line('Month',barM,[{v:100,c:'#10202f',t:'Target'}],bc(barM))}
  <small style="color:var(--mut);font-size:12px">100% = bar target</small></div>`}
@@ -452,7 +454,7 @@ function perf(){const M=monthInfo();const st=S.mgr?(S.stats||{}):{};const cs=S.c
  const inT=S.mgr?(st.arrivals||[]).length:cs.inToday,outT=S.mgr?(st.departures||[]).length:cs.outToday,due=S.mgr?(st.due||[]).length:cs.dueCount;
  const src=S.mgr?st:cs;
  return `<div class="card"><h3 class="bizh"><img class="lg-cb" src="${LOGO_CB}" alt="">Charlie's Bar · ${M.name}<span class="tag">${esc((S.mgr?(st.bar||{}).asOf:cs.barAsOf)||'')}</span></h3>
- ${mini([{v:src.barReviews,l:'Bar reviews'},{v:venue,l:'Venue hire'},{v:src.socialTags,l:'Social tags'}])}
+ ${mini([{v:src.barReviews,l:'Bar reviews'},{v:venue,l:'Venue hire'},{v:scT('bar'),l:'Social'}])}
  <div style="display:flex;justify-content:space-between;font-size:14px"><b>Month so far</b><span><b>${barPct==null?'–':barPct+'%'}</b> · day ${M.d} of ${M.dim}</span></div>
  ${pbar(barPct,[{v:exp,c:'#10202f',t:'Where we should be today'}],barCol)}
  <small style="color:var(--mut);font-size:12px">${barLine}. Black line = where we should be today.</small>
