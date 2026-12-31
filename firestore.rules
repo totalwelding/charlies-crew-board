@@ -60,10 +60,18 @@ service cloud.firestore {
       allow create: if member();
       allow read, delete: if manager();
     }
+    // Charlie's Crew app (/crew): private scores owner only; settings, stats, jobs and events read by crew, changed by managers
+    match /cc_stats/{id} {
+      allow read, write: if owner();
+    }
+    match /{col}/{id} {
+      allow read: if member() && col in ['cc_settings', 'cc_crewstats', 'cc_tasks', 'cc_events'];
+      allow write: if manager() && col in ['cc_settings', 'cc_crewstats', 'cc_tasks', 'cc_events'];
+    }
     // Everything else on the board: crew read and write, guests read only
     match /{col}/{rest=**} {
-      allow read: if member() && !(col in ['access', 'requests', 'vols', 'volnotes', 'credits', 'rewards', 'feedback']);
-      allow write: if member() && !guest() && !(col in ['access', 'requests', 'vols', 'volnotes', 'credits', 'rewards', 'feedback']);
+      allow read: if member() && !(col in ['access', 'requests', 'vols', 'volnotes', 'credits', 'rewards', 'feedback', 'cc_stats', 'cc_settings', 'cc_crewstats', 'cc_tasks', 'cc_events']);
+      allow write: if member() && !guest() && !(col in ['access', 'requests', 'vols', 'volnotes', 'credits', 'rewards', 'feedback', 'cc_stats', 'cc_settings', 'cc_crewstats', 'cc_tasks', 'cc_events']);
     }
   }
 }
