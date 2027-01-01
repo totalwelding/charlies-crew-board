@@ -68,10 +68,25 @@ service cloud.firestore {
       allow read: if member() && col in ['cc_settings', 'cc_crewstats', 'cc_tasks', 'cc_events'];
       allow write: if manager() && col in ['cc_settings', 'cc_crewstats', 'cc_tasks', 'cc_events'];
     }
+    // Crew app feedback to Luke: crew can send their own, only the owner can read it
+    match /cc_feedback/{id} {
+      allow create: if member() && !guest() && request.resource.data.by == email();
+      allow read, update, delete: if owner();
+    }
+    // Crew app private chat: each person has their own inbox. Only that person and the owner can read it
+    match /cc_dm/{who}/in/{id} {
+      allow read: if owner() || (member() && email() == who);
+      allow create: if owner() || (member() && !guest() && request.resource.data.by == email());
+      allow update, delete: if owner();
+    }
+    // Nobody can read this, the app uses it to check these locks are live
+    match /cc_private/{rest=**} {
+      allow read, write: if false;
+    }
     // Everything else on the board: crew read and write, guests read only
     match /{col}/{rest=**} {
-      allow read: if member() && !(col in ['access', 'requests', 'vols', 'volnotes', 'credits', 'rewards', 'feedback', 'cc_stats', 'cc_settings', 'cc_crewstats', 'cc_tasks', 'cc_events']);
-      allow write: if member() && !guest() && !(col in ['access', 'requests', 'vols', 'volnotes', 'credits', 'rewards', 'feedback', 'cc_stats', 'cc_settings', 'cc_crewstats', 'cc_tasks', 'cc_events']);
+      allow read: if member() && !(col in ['access', 'requests', 'vols', 'volnotes', 'credits', 'rewards', 'feedback', 'cc_stats', 'cc_settings', 'cc_crewstats', 'cc_tasks', 'cc_events', 'cc_feedback', 'cc_dm', 'cc_private']);
+      allow write: if member() && !guest() && !(col in ['access', 'requests', 'vols', 'volnotes', 'credits', 'rewards', 'feedback', 'cc_stats', 'cc_settings', 'cc_crewstats', 'cc_tasks', 'cc_events', 'cc_feedback', 'cc_dm', 'cc_private']);
     }
   }
 }

@@ -30,6 +30,8 @@ firebase.initializeApp({apiKey:"AIzaSyAhwpD274QsIxuR5-7AGbXWcsKGIgQHkIM",authDom
   if(k==='user')return {isOwner:async()=>me.own,id:async()=>me.email,profiles:async ids=>{const o={};ids.forEach(i=>{o[i]={name:OWNERS.includes(i)?'Luke McClelland':((members[i]&&members[i].name)||String(i).split('@')[0])}});return o}};
   if(k==='assets')return {upload:async b=>({id:await shrink(b)})};
   return null}};
+ // Private chat and feedback stay off until the Firestore rules lock them: cc_private is denied to everyone once they do.
+ window.claude.locked=async()=>{try{await fs.doc('cc_private/probe').get({source:'server'});return false}catch(e){return e&&e.code==='permission-denied'}};
  window.imgSrc=v=>String(v).startsWith('data:')?v:'/_blob/'+encodeURIComponent(v);
 })();
 </script>
@@ -339,6 +341,17 @@ const CREWT=['Meal / dinner','Adventure','Venue hire','Event','Food','Community'
 const seen=e=>S.mgr||CREWT.includes(e.type);
 const FACES=['😞','😕','😐','🙂','😄'];
 const S={crew:[],onDoc:null,stats:null,cstats:null,targets:{},tab:ls.get('cc3_tab')||'Today',mgr:false,uid:null,names:{},tasks:[],ticks:{},events:[],msgs:[],fb:[],loaded:{},pic:null,star:0,users:null,db:null,assets:null};
+const mergeEv=()=>{S.events=[...(S.evPub||[]).filter(e=>e.type!=='Luke only'||S.owner),...(S.evLk||[])]};
+const mergeMs=()=>{S.msgs=[...(S.msPub||[]).filter(m=>!/^(dm|p):/.test(m.ch||'')),...(S.msDm||[])].sort((a,b)=>a.at<b.at?-1:1)};
+const dmParts=c=>String(c||'').slice(3).split('|');
+async function dmWrite(id,data){const ps=dmParts(data.ch);for(const p of [...ps.filter(x=>x!==S.uid),S.uid])await S.db.doc('dm/'+p+'/in/'+id).set(data)}
+async function msgSave(m,patch){const {id,...rest}=m;const d={...rest,...patch};if(String(d.ch||'').startsWith('dm:'))await dmWrite(id,d);else await S.db.doc('msgs/'+id).set(d)}
+// Owner only: move anything private out of the shared lists. Copies first, then deletes.
+const moved={};async function tidyPrivate(){if(!S.owner||!S.db)return;
+ for(const e of (S.evPub||[]).filter(e=>e.type==='Luke only')){if(moved[e.id])continue;moved[e.id]=1;try{const {id,...d}=e;await S.db.doc('stats/ev_'+id).set(d);await S.db.doc('events/'+id).delete()}catch(x){moved[e.id]=0}}
+ if(!S.locked||!S.crewLoaded)return;const ids=[...new Set([S.uid,S.ownerId,...S.crew.map(c=>c.id)].filter(Boolean))];
+ for(const m of (S.msPub||[]).filter(m=>/^(dm|p):/.test(m.ch||''))){if(moved[m.id])continue;moved[m.id]=1;try{const {id,...d}=m;let pair=null;const body=d.ch.slice(3);if(d.ch.startsWith('dm:'))for(const a of ids)for(const b of ids)if(a!==b&&a+'_'+b===body)pair=[a,b];
+  if(pair){d.ch='dm:'+pair.sort().join('|');for(const p of pair)await S.db.doc('dm/'+p+'/in/'+id).set(d)}else await S.db.doc('dm/'+d.by+'/in/'+id).set(d);await S.db.doc('msgs/'+id).delete()}catch(x){moved[m.id]=0}}}
 let toastT;const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2200)};
 const nm=id=>id===S.uid?'You':(S.names[id]||'Crew');
 async function resolveNames(ids){if(!S.users)return;const need=[...new Set(ids.filter(i=>i&&!(i in S.names)))];if(!need.length)return;need.forEach(i=>S.names[i]='Crew');try{const ps=await S.users.profiles(need);need.forEach(i=>{S.names[i]=(ps[i]&&ps[i].name)||'Crew'});draw()}catch(e){}}
@@ -476,7 +489,7 @@ function vToday(){const T=myTasks();const done=T.filter(x=>S.ticks[today()+'_'+x
  return (S.mgr?dash()+perf():myCard()+crewDash())+(S.mgr?onCard():'')+`${S.mgr?nowCard(T,done):''}
  <div class="card"><h3>Coming up<button type="button" class="tag" data-tab="Calendar" style="border:0;cursor:pointer">Calendar ›</button></h3>${up.length?up.map(e=>`<div data-goday="${esc(e.date)}" style="cursor:pointer">${evRow(e,true)}</div>`).join(''):'<p class="note">Nothing planned yet.</p>'}</div>
  ${rankCard()}${todoCard()}
- ${S.mgr?'':`<p style="text-align:center;margin:4px 0 10px"><button type="button" data-intro="1" style="border:0;background:none;color:var(--sea);font:600 13px Inter,sans-serif;cursor:pointer">How the app works</button></p>`}${S.mgr?'':`<div class="card"><h3>How was today?</h3><p class="note" style="margin:0 0 4px">Rate yourself</p><div class="quick faces" role="group" aria-label="Rate yourself today">${FACES.map((f,i)=>`<button type="button" data-star="${i+1}" aria-pressed="${S.star===i+1}" aria-label="Me: ${i+1} out of 5">${f}</button>`).join('')}</div><p class="note" style="margin:4px 0">Rate us (how we ran things)</p><div class="quick faces" role="group" aria-label="Rate us today">${FACES.map((f,i)=>`<button type="button" data-us="${i+1}" aria-pressed="${S.us===i+1}" aria-label="Us: ${i+1} out of 5">${f}</button>`).join('')}</div><form class="add" id="fbF"><textarea name="x" rows="2" placeholder="Ideas, problems, what went well…" aria-label="Feedback" maxlength="2000"></textarea><button>Send to Luke</button></form></div>`}`}
+ ${S.mgr?'':`<p style="text-align:center;margin:4px 0 10px"><button type="button" data-intro="1" style="border:0;background:none;color:var(--sea);font:600 13px Inter,sans-serif;cursor:pointer">How the app works</button></p>`}${S.mgr||!S.locked?'':`<div class="card"><h3>How was today?</h3><p class="note" style="margin:0 0 4px">Rate yourself</p><div class="quick faces" role="group" aria-label="Rate yourself today">${FACES.map((f,i)=>`<button type="button" data-star="${i+1}" aria-pressed="${S.star===i+1}" aria-label="Me: ${i+1} out of 5">${f}</button>`).join('')}</div><p class="note" style="margin:4px 0">Rate us (how we ran things)</p><div class="quick faces" role="group" aria-label="Rate us today">${FACES.map((f,i)=>`<button type="button" data-us="${i+1}" aria-pressed="${S.us===i+1}" aria-label="Us: ${i+1} out of 5">${f}</button>`).join('')}</div><form class="add" id="fbF"><textarea name="x" rows="2" placeholder="Ideas, problems, what went well…" aria-label="Feedback" maxlength="2000"></textarea><button>Send to Luke</button></form></div>`}`}
 
 // ---- Leaderboard: most app use + most productive feedback (week from Monday)
 function lbData(from){const wk=from||wkKey(today());const ex=S.ownerId;const wu=new Set(Object.keys(S.names||{}).filter(u=>(S.watch||[]).map(x=>x.toLowerCase()).includes(String(S.names[u]||'').split(' ')[0].toLowerCase())));const P={};const g=u=>P[u]||(P[u]={a:0,f:0,days:new Set(),jobs:0,msgs:0,ideas:0,useful:0,go:0});
@@ -648,10 +661,10 @@ const MTAGS=[['repair','🔧 Repair','#c4452c'],['damage','💥 Damage','#b5179e
 const MEETT=['meet','idea'];
 const tagOf=k=>MTAGS.find(t=>t[0]===k);
 const GROUPS=[['g:adv','Adventures'],['all','Everyone'],['reports','Reports'],['meeting','Meeting'],['g:hostel','Hostel'],['g:bar','Bar'],['g:maint','Maintenance']];
-const dmId=o=>'dm:'+[S.uid,o].sort().join('_');
+const dmId=o=>'dm:'+[S.uid,o].sort().join('|');
 const chOf=m=>m.ch||'all';
-function chName(c){const g=GROUPS.find(x=>x[0]===c);if(g)return g[1];if(c.startsWith('p:')){const v=c.slice(2);return v.charAt(0).toUpperCase()+v.slice(1)}if(c.startsWith('dm:')){const o=c.slice(3).split('_').find(x=>x!==S.uid);return S.names[o]||'Crew'}return 'Everyone'}
-function chOk(c){return !c.startsWith('dm:')||c.slice(3).split('_').includes(S.uid)}
+function chName(c){const g=GROUPS.find(x=>x[0]===c);if(g)return g[1];if(c.startsWith('dm:')){const o=dmParts(c).find(x=>x!==S.uid);return S.names[o]||'Crew'}return 'Everyone'}
+function chOk(c){if(c.startsWith('p:'))return false;return !c.startsWith('dm:')||(S.locked&&dmParts(c).includes(S.uid))}
 function vChat(){if(!S.ch)S.ch=ls.get('cc3_ch')||'all';if(!chOk(S.ch))S.ch='all';
  const first=id=>String(S.names[id]||'').split(' ')[0].toLowerCase();
  const myFirst=S.owner?'luke':first(S.uid);
@@ -663,7 +676,7 @@ function vChat(){if(!S.ch)S.ch=ls.get('cc3_ch')||'all';if(!chOk(S.ch))S.ch='all'
  const openN=S.msgs.filter(m=>m.tag&&!MEETT.includes(m.tag)&&!m.done&&chOk(chOf(m))).length;const meetN=S.msgs.filter(m=>MEETT.includes(m.tag)&&!m.done&&chOk(chOf(m))).length;
  const ini=n=>String(n||'?').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
  const last=c=>{const m=S.msgs.filter(x=>chOf(x)===c);return m.length?m[m.length-1].at:''};
- const chip=(c,label,cls)=>`<button type="button" class="tm${S.ch===c?' on':''}" data-ch="${esc(c)}" aria-pressed="${S.ch===c}"><span class="av ${cls}">${cls==='grp'?'👥':esc(ini(label))}</span><small>${esc(label)}</small></button>`;
+ const chip=(c,label,cls)=>`<button type="button" class="tm${S.ch===c?' on':''}" data-ch="${esc(c)}" aria-pressed="${S.ch===c}"${c.startsWith('p:')||(c.startsWith('dm:')&&!S.locked)?' style="opacity:.45"':''}><span class="av ${cls}">${cls==='grp'?'👥':esc(ini(label))}</span><small>${esc(label)}</small></button>`;
  const team=`<div class="card" style="padding:10px 12px"><b style="display:block;margin-bottom:6px">Team</b><div class="tms one" style="grid-template-columns:repeat(${Math.max(people.length,5)},minmax(0,1fr))">${people.map(p=>chip(p.ch,p.label,'per')).join('')}</div><b style="display:block;margin:8px 0 6px">Groups</b><div class="tms one" style="grid-template-columns:repeat(${GROUPS.length},minmax(0,1fr))">${GROUPS.map(g=>chip(g[0],g[0]==='reports'&&openN?g[1]+' ('+openN+')':g[0]==='meeting'&&meetN?g[1]+' ('+meetN+')':g[1],'grp')).join('')}</div></div>`;
  const list=S.ch==='reports'?S.msgs.filter(m=>m.tag&&!MEETT.includes(m.tag)&&chOk(chOf(m))):S.ch==='meeting'?S.msgs.filter(m=>(MEETT.includes(m.tag)||chOf(m)==='meeting')&&chOk(chOf(m))).sort((a,b)=>MEETT.indexOf(a.tag||'meet')-MEETT.indexOf(b.tag||'meet')||(a.at<b.at?-1:1)):S.msgs.filter(m=>chOf(m)===S.ch);
  return `${team}${S.mgr||S.ch!=='all'?'':``}<h3 style="margin:4px 0 8px">${esc(chName(S.ch))}</h3>${!S.loaded.msgs?'<p class="note">Loading messages…</p>':list.length?list.map(m=>{const tg=tagOf(m.tag);return `<div class="msg${m.by===S.uid?' me':''}${m.done?' done':''}"><b>${esc(nm(m.by))}</b><small>${esc(tm(m.at))}${(S.ch==='reports'||S.ch==='meeting')&&chOf(m)!==S.ch?' · '+esc(chName(chOf(m))):''}</small>${tg?`<span class="mtag" style="--c:${tg[2]}">${tg[1]}${m.done?' · done':''}</span>${S.mgr?`<button type="button" class="mdone" data-mdone="${m.id}">${m.done?'Reopen':'Mark done'}</button>`:''}`:''}${S.mgr&&m.by!==S.uid&&(m.tag||m.x)?`<button type="button" class="mdone" data-useful="${m.id}" aria-pressed="${!!m.useful}">${m.useful?'⭐ Useful':'☆ Useful?'}</button>`:''}${m.img?`<img src="${imgSrc(m.img)}" alt="Photo from ${esc(nm(m.by))}" loading="lazy">`:''}${m.x?`<p>${esc(m.x)}</p>`:''}</div>`}).join(''):`<p class="note">${S.ch==='reports'?'Nothing reported yet.':S.ch==='meeting'?'Nothing planned or for the next meeting yet. Add an item or idea below, or tag any message 🗣 Next meeting or 💡 Idea.':'No messages yet. Say g\u2019day.'}</p>`}
@@ -682,10 +695,10 @@ document.addEventListener('click',async e=>{
  if(e.target.closest('[data-intro]')){showIntro();return}
  const gb=e.target.closest('[data-go]');if(gb){e.stopPropagation();if(!S.db){toast('Not connected');return}const ev={id:gb.dataset.go,date:gb.dataset.gd};const k=goKey(ev);const id=k+'_'+S.uid;try{if(goers(ev).includes(S.uid))await S.db.doc('ticks/'+id).delete();else await S.db.doc('ticks/'+id).set({task:k,day:ev.date,by:S.uid,at:new Date().toISOString(),go:1})}catch(err){toast('Couldn\u2019t save. Check your signal.')}return}
  const shv=e.target.closest('[data-shv]');if(shv){S.shv=shv.dataset.shv;draw();return}
- const usf=e.target.closest('[data-useful]');if(usf&&S.db&&S.mgr){const m=S.msgs.find(x=>x.id===usf.dataset.useful);if(m){try{const {id:_i,...rest}=m;await S.db.doc('msgs/'+m.id).set({...rest,useful:!m.useful})}catch(err){toast('Couldn\u2019t save')}}return}
+ const usf=e.target.closest('[data-useful]');if(usf&&S.db&&S.mgr){const m=S.msgs.find(x=>x.id===usf.dataset.useful);if(m){try{await msgSave(m,{useful:!m.useful})}catch(err){toast('Couldn\u2019t save')}}return}
  const fu=e.target.closest('[data-fuseful]');if(fu&&S.db&&S.mgr){const f=S.fb.find(x=>x.id===fu.dataset.fuseful);if(f){try{const {id:_i,...rest}=f;await S.db.doc('feedback/'+f.id).set({...rest,useful:!f.useful})}catch(err){toast('Couldn\u2019t save')}}return}
  const aw=e.target.closest('[data-award]');if(aw&&S.db&&S.mgr){const {wk,P}=lbData();const best=k=>{const i=Object.keys(P).sort((a,b)=>P[b][k]-P[a][k])[0];return i&&P[i][k]>0?nm(i):''};const mc={};(S.mentions||[]).filter(m=>(m.date||'')>=wk).forEach(m=>{mc[m.name]=(mc[m.name]||0)+1});const star=Object.keys(mc).sort((a,b)=>mc[b]-mc[a])[0]||'';const last={wk,active:best('a'),fb:best('f'),star,at:new Date().toISOString()};try{await S.db.doc('settings/rewards').set({...(S.rewards||{}),last,history:[...((S.rewards||{}).history||[]),last].slice(-60)});toast('Awarded: '+(last.active||'–')+' / '+(last.fb||'–'))}catch(err){toast('Couldn\u2019t save')}return}
- const md=e.target.closest('[data-mdone]');if(md&&S.db&&S.mgr){const m=S.msgs.find(x=>x.id===md.dataset.mdone);try{const {id:_i,...rest}=m;await S.db.doc('msgs/'+md.dataset.mdone).set({...rest,done:!m.done,doneAt:new Date().toISOString()})}catch(err){toast('Couldn\u2019t save')}return}
+ const md=e.target.closest('[data-mdone]');if(md&&S.db&&S.mgr){const m=S.msgs.find(x=>x.id===md.dataset.mdone);try{await msgSave(m,{done:!m.done,doneAt:new Date().toISOString()})}catch(err){toast('Couldn\u2019t save')}return}
  const jcn=e.target.closest('[data-jcant]');if(jcn&&S.db){const k=jcn.dataset.jcant;const x=todayJobs().find(y=>y.k===k);const me_=S.owner?'Luke':String(S.names[S.uid]||'Crew').split(' ')[0];if(!confirmCant(x))return;try{await S.db.doc('ticks/'+today()+'_cant_'+k).set({task:'cant_'+k,day:today(),by:S.uid,name:me_,at:new Date().toISOString()});await S.db.doc('msgs/'+nid('m')).set({by:S.uid,x:me_+" can't do: "+(x?x.j:k)+' today. Who can cover? Tap "I\u2019ll do it" on the Jobs page.',img:null,ch:'all',tag:null,at:new Date().toISOString()});toast('Everyone can see it needs cover')}catch(err){toast('Couldn\u2019t save')}return}
  const jrd=e.target.closest('[data-jredo]');if(jrd&&S.db&&S.mgr){const k=jrd.dataset.jredo;const tk=S.ticks[today()+'_job_'+k];if(!tk)return;if(S.redoArm!==k){S.redoArm=k;toast('Tap ↺ again: job failed the check and goes back to be redone');setTimeout(()=>{if(S.redoArm===k)S.redoArm=null},4000);return}S.redoArm=null;try{await S.db.doc('ticks/'+today()+'_redo_'+k).set({task:'redo_'+k,day:today(),by:S.uid,doneBy:tk.by,at:new Date().toISOString()});await S.db.doc('ticks/'+today()+'_job_'+k).delete();toast('Sent back to be redone')}catch(err){toast('Couldn\u2019t save')}return}
  const jhp=e.target.closest('[data-jhelp]');if(jhp&&S.db){const k=jhp.dataset.jhelp;const me_=myName()||'Crew';try{await S.db.doc('ticks/'+today()+'_help_'+k).set({task:'help_'+k,day:today(),by:S.uid,name:me_,at:new Date().toISOString()});toast('Thanks '+me_+'!')}catch(err){toast('Couldn’t save')}return}
@@ -695,7 +708,7 @@ document.addEventListener('click',async e=>{
  const jsh=e.target.closest('[data-jshift]');if(jsh&&S.mgr&&S.db){const n=jsh.dataset.jshift;const A=allocMap();const cur=shiftsFor(A.on||[])[n]||'AM';const jp={...(S.jobprefs||{})};jp.shifts={...(jp.shifts||{}),[n]:cur==='AM'?'PM':'AM'};S.jobprefs=jp;draw();try{await S.db.doc('settings/jobprefs').set(jp)}catch(err){toast('Couldn\u2019t save')}return}
  const ja=e.target.closest('[data-jauto]');if(ja&&S.mgr&&S.db){await saveAlloc(nx=>{nx.a=shareOut(nx.on||[])});return}
  const jc=e.target.closest('[data-jclear]');if(jc&&S.mgr&&S.db){await saveAlloc(nx=>{nx.a={}});return}
- const chb=e.target.closest('[data-ch]');if(chb){S.ch=chb.dataset.ch;ls.set('cc3_ch',S.ch);S.chatDrawn=0;draw();return}
+ const chb=e.target.closest('[data-ch]');if(chb){const c_=chb.dataset.ch;if(c_.startsWith('p:')){toast('They haven\u2019t opened the app yet');return}if(c_.startsWith('dm:')&&!S.locked){toast('Private chat isn\u2019t on yet');return}S.ch=c_;ls.set('cc3_ch',S.ch);S.chatDrawn=0;draw();return}
  const sc=e.target.closest('[data-soc]');if(sc&&S.db){const k=sc.dataset.soc,dd=+sc.dataset.d;const wk=wkKey(today());await saveSoc(nx=>{nx.wk=nx.wk||{};nx.wk[wk]=nx.wk[wk]||{};nx.wk[wk][k]=Math.max(0,(+nx.wk[wk][k]||0)+dd)});return}
  const bz=e.target.closest('[data-bizsave]');if(bz&&S.db){const k=bz.dataset.bizsave;const inp=document.querySelector('[data-biz="'+CSS.escape(k)+'"]');const v=inp?inp.value.trim().slice(0,200):'';await saveSoc(nx=>{nx.prep=nx.prep||{};nx.prep[k]=nx.prep[k]||{};nx.prep[k].tags=v;if(v)nx.prep[k].biz=true});toast('Saved');return}
  const gd=e.target.closest('[data-goday]');if(gd&&!e.target.closest('[data-delev]')&&!e.target.closest('[data-go]')){S.calD=gd.dataset.goday;S.calM=S.calD.slice(0,7);S.tab='Calendar';ls.set('cc3_tab',S.tab);S.calOpen=true;$('scr').scrollTop=0;draw();return}
@@ -707,7 +720,7 @@ document.addEventListener('click',async e=>{
  const st=e.target.closest('[data-star]');if(st){S.star=+st.dataset.star;document.querySelectorAll('[data-star]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.star===S.star));return}
  const on=e.target.closest('[data-on]');if(on&&S.db&&S.mgr){const cur=crewOn();const id=on.dataset.on;const nx=cur.includes(id)?cur.filter(x=>x!==id):[...cur,id];try{await S.db.doc('settings/on').set({date:today(),on:nx,at:new Date().toISOString()})}catch(err){toast('Couldn\u2019t save')}return}
  const dt=e.target.closest('[data-deltask]');if(dt&&S.db){try{await S.db.doc('tasks/'+dt.dataset.deltask).delete();toast('Removed')}catch(err){toast('Couldn\u2019t remove')}return}
- const de=e.target.closest('[data-delev]');if(de&&S.db){try{await S.db.doc('events/'+de.dataset.delev).delete();toast('Removed')}catch(err){toast('Couldn\u2019t remove')}return}
+ const de=e.target.closest('[data-delev]');if(de&&S.db){try{const k_=de.dataset.delev;await S.db.doc(((S.evLk||[]).some(e=>e.id===k_)?'stats/ev_':'events/')+k_).delete();toast('Removed')}catch(err){toast('Couldn\u2019t remove')}return}
  if(e.target.closest('#picB')){$('picIn').click();return}
  if(e.target.closest('#picX')){S.pic=null;draw();return}
 });
@@ -728,13 +741,13 @@ document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target
  if(f.id==='rwF'){await S.db.doc('settings/rewards').set({...(S.rewards||{}),prize:String(fd.get('prize')||'').trim().slice(0,160)});toast('Prize saved');return}
  if(f.classList.contains('pf')){const pk=f.dataset.pk;const cur=JSON.parse(JSON.stringify(S.people||{}));const pp=cur[pk]||{name:f.dataset.pn};pp.scores=pp.scores||{};PSC.forEach(x=>{const v=fd.get(x[0]);if(v)pp.scores[x[0]]=+v;else delete pp.scores[x[0]]});pp.status=String(fd.get('status')||'');pp.reviewAt=String(fd.get('reviewAt')||'');const n=String(fd.get('note')||'').trim();if(n)pp.log=[...(pp.log||[]),{at:new Date().toISOString(),x:n.slice(0,1000)}].slice(-100);pp.at=new Date().toISOString();cur[pk]=pp;S.people=cur;await S.db.doc('stats/people').set({p:cur});toast('Saved');draw();return}
  if(f.id==='hdF'){let h=String(fd.get('h')||'').trim();if(!h)return;if(h[0]!=='@')h='@'+h;const n=String(fd.get('n')||'').trim();await saveSoc(nx=>{nx.handles=(nx.handles||[]).concat([{n,h,at:new Date().toISOString()}]).slice(-300)});f.reset();return}
- if(f.id==='tgF'){const b=0,o=parseFloat(String(fd.get('occ')).replace(/[^0-9.]/g,''))||0;await S.db.doc('settings/targets').set({...S.targets,barMonth:(parseFloat(String(fd.get('barMonth')).replace(/[^0-9.]/g,''))||0),occ:o,occTop:(parseFloat(String(fd.get('occTop')).replace(/[^0-9.]/g,''))||70),at:new Date().toISOString()});toast('Targets saved')}
+ if(f.id==='tgF'){const b=0,o=parseFloat(String(fd.get('occ')).replace(/[^0-9.]/g,''))||0;await S.db.doc('stats/targets').set({...S.targets,barMonth:(parseFloat(String(fd.get('barMonth')).replace(/[^0-9.]/g,''))||0),occ:o,occTop:(parseFloat(String(fd.get('occTop')).replace(/[^0-9.]/g,''))||70),at:new Date().toISOString()});toast('Targets saved')}
  else if(f.id==='taskF'){const t=fd.get('t').trim();if(!t)return;const w=fd.get('when');await S.db.doc('tasks/'+nid('t')).set({t,when:w==='daily'?'daily':'date',date:w==='daily'?null:today(),who:fd.get('who')||'all',order:Date.now(),at:new Date().toISOString()});f.reset();toast('Added')}
- else if(f.id==='evF'){const title=fd.get('title').trim();if(!title)return;await S.db.doc('events/'+nid('e')).set({title,date:fd.get('date'),time:fd.get('time')||'',type:fd.get('type'),note:(fd.get('note')||'').trim(),at:new Date().toISOString()});f.reset();toast('Added to calendar')}
+ else if(f.id==='evF'){const title=fd.get('title').trim();if(!title)return;await S.db.doc((fd.get('type')==='Luke only'?'stats/ev_':'events/')+nid('e')).set({title,date:fd.get('date'),time:fd.get('time')||'',type:fd.get('type'),note:(fd.get('note')||'').trim(),at:new Date().toISOString()});f.reset();toast('Added to calendar')}
  else if(f.id==='fbF'){const x=(fd.get('x')||'').trim();if(!x&&!S.star&&!S.us){toast('Pick a face or write something');return}await S.db.doc('feedback/'+nid('f')).set({by:S.uid,score:S.star||null,us:S.us||null,x,at:new Date().toISOString()});S.star=0;S.us=0;f.reset();draw();toast('Sent to Luke. Thanks!')}
  else if(f.id==='chatF'){const x=$('txt').value.trim();if(!x&&!S.pic)return;btn.disabled=true;let img=null;
   if(S.pic){const r=await S.assets.upload(S.pic.blob);img=r.id}
-  await S.db.doc('msgs/'+nid('m')).set({by:S.uid,x:x.slice(0,2000),img,ch:S.ch||'all',tag:S.mtag||(S.ch==='meeting'?'meet':null),at:new Date().toISOString()});S.mtag=null;$('txt').value='';S.pic=null;btn.disabled=false;S.chatDrawn=0;draw()}
+  const c_=S.ch||'all';if(!chOk(c_))throw 0;await msgSave({id:nid('m'),by:S.uid,x:x.slice(0,2000),img,ch:c_,tag:S.mtag||(c_==='meeting'?'meet':null),at:new Date().toISOString()},{});S.mtag=null;$('txt').value='';S.pic=null;btn.disabled=false;S.chatDrawn=0;draw()}
  }catch(err){if(btn)btn.disabled=false;toast(err&&err.code==='unsupported_type'?err.message:'Couldn\u2019t save. Check your signal.')}
 });
 document.addEventListener('keydown',e=>{if(e.target.id==='txt'&&e.key==='Enter'&&!e.shiftKey&&innerWidth>700){e.preventDefault();$('chatF').requestSubmit()}});
@@ -745,9 +758,9 @@ const to=setTimeout(()=>{['tasks','events','msgs'].forEach(k=>S.loaded[k]=true);
  S.users=users;S.assets=assets;
  if(users){try{S.owner=!!(await users.isOwner());S.mgr=S.owner&&ls.get('cc3_view')!=='crew';S.uid=await users.id()}catch(e){}}
  if(!db||!S.uid){clearTimeout(to);['tasks','events','msgs'].forEach(k=>S.loaded[k]=true);draw();$('scr').insertAdjacentHTML('afterbegin','<p class="note">Sign in to Claude to use the crew app.</p>');return}
- S.db=db;resolveNames([S.uid]);
+ S.db=db;S.locked=await claude.locked();resolveNames([S.uid]);
  const got=k=>{S.loaded[k]=true;clearTimeout(to)};const err=k=>()=>{S.loaded[k]=true;draw()};
- db.collection('crew').limit(100).onSnapshot(q=>{S.crew=q.docs.map(d=>({id:d.id,...d.data()})).filter(c=>c.id!==S.uid||!S.mgr);resolveNames(S.crew.map(c=>c.id));draw()},()=>{});
+ db.collection('crew').limit(100).onSnapshot(q=>{S.crew=q.docs.map(d=>({id:d.id,...d.data()})).filter(c=>c.id!==S.uid||!S.mgr);resolveNames(S.crew.map(c=>c.id));S.crewLoaded=true;draw();tidyPrivate()},()=>{});
  db.doc('settings/on').onSnapshot(d=>{S.onDoc=d.exists?d.data():null;draw()},()=>{});
  db.doc('settings/roomroster').onSnapshot(d=>{S.roomroster=d.exists?d.data():null;draw()},()=>{});
  db.doc('settings/joblist').onSnapshot(d=>{S.joblist=d.exists?(d.data().jobs||[]):[];draw()},()=>{});
@@ -765,9 +778,12 @@ const to=setTimeout(()=>{['tasks','events','msgs'].forEach(k=>S.loaded[k]=true);
  db.doc('crewstats/today').onSnapshot(d=>{S.cstats=d.exists?d.data():null;draw()},()=>{});
  db.collection('tasks').limit(300).onSnapshot(q=>{got('tasks');S.tasks=q.docs.map(d=>({id:d.id,...d.data()}));resolveNames(S.tasks.map(t=>t.who).filter(w=>w&&w!=='all'));draw()},err('tasks'));
  db.collection('ticks').orderBy('at','desc').limit(500).onSnapshot(q=>{const o={};q.docs.forEach(d=>{o[d.id]=d.data()});S.ticks=o;resolveNames(Object.values(o).map(t=>t.by));draw()},()=>{});
- db.collection('events').orderBy('date').limit(300).onSnapshot(q=>{got('events');S.events=q.docs.map(d=>({id:d.id,...d.data()}));draw()},err('events'));
- db.collection('msgs').orderBy('at','desc').limit(300).onSnapshot(q=>{got('msgs');S.msgs=q.docs.map(d=>({id:d.id,...d.data()})).reverse();resolveNames(S.msgs.map(m=>m.by));draw()},err('msgs'));
- if(S.owner){db.doc('stats/people').onSnapshot(d=>{S.people=d.exists?(d.data().p||{}):{};draw()},()=>{});db.doc('stats/today').onSnapshot(d=>{S.stats=d.exists?d.data():null;draw()},()=>{});db.doc('settings/targets').onSnapshot(d=>{S.targets=d.exists?d.data():{};draw()},()=>{})}
+ db.collection('events').orderBy('date').limit(300).onSnapshot(q=>{got('events');S.evPub=q.docs.map(d=>({id:d.id,...d.data()}));mergeEv();draw();tidyPrivate()},err('events'));
+ db.collection('msgs').orderBy('at','desc').limit(300).onSnapshot(q=>{got('msgs');S.msPub=q.docs.map(d=>({id:d.id,...d.data()}));mergeMs();tidyPrivate();resolveNames(S.msgs.map(m=>m.by));draw()},err('msgs'));
+ if(S.owner){db.doc('stats/people').onSnapshot(d=>{S.people=d.exists?(d.data().p||{}):{};draw()},()=>{});db.doc('stats/today').onSnapshot(d=>{S.stats=d.exists?d.data():null;draw()},()=>{});db.doc('stats/targets').onSnapshot(d=>{S.targets=d.exists?d.data():{};draw()},()=>{});
+  db.collection('stats').onSnapshot(q=>{S.evLk=q.docs.filter(d=>d.id.startsWith('ev_')).map(d=>({id:d.id.slice(3),...d.data()}));mergeEv();draw()},()=>{});
+  (async()=>{try{const o=await db.doc('settings/targets').get();if(o.exists){const n=await db.doc('stats/targets').get();if(!n.exists)await db.doc('stats/targets').set(o.data());await db.doc('settings/targets').delete()}}catch(e){}})()}
+ if(S.locked)db.collection('dm/'+S.uid+'/in').orderBy('at','desc').limit(300).onSnapshot(q=>{S.msDm=q.docs.map(d=>({id:d.id,...d.data()}));mergeMs();resolveNames(S.msDm.map(m=>m.by));draw()},()=>{});
  if(S.owner)db.collection('feedback').orderBy('at','desc').limit(200).onSnapshot(q=>{S.fb=q.docs.map(d=>({id:d.id,...d.data()}));resolveNames(S.fb.map(f=>f.by));draw()},()=>{});
 })().catch(()=>{clearTimeout(to);draw()});
 }
