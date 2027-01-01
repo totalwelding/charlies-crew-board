@@ -356,7 +356,7 @@ let toastT;const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('o
 const nm=id=>id===S.uid?'You':(S.names[id]||'Crew');
 async function resolveNames(ids){if(!S.users)return;const need=[...new Set(ids.filter(i=>i&&!(i in S.names)))];if(!need.length)return;need.forEach(i=>S.names[i]='Crew');try{const ps=await S.users.profiles(need);need.forEach(i=>{S.names[i]=(ps[i]&&ps[i].name)||'Crew'});draw()}catch(e){}}
 let TABS=['Today','Jobs','Calendar','Social','Chat'];
-function isW(){return !S.owner&&(S.watch||[]).map(x=>x.toLowerCase()).includes(String(S.names[S.uid]||'').split(' ')[0].toLowerCase())}
+function isW(){return !S.owner&&!!S.iAmW}
 function myName(){if(isW())return S.prev||roster().filter(n=>n!=='Luke')[0]||'';return S.owner?(S.mgr?'Luke':(S.prev||roster().filter(n=>n!=='Luke')[0]||'Luke')):String(S.names[S.uid]||'').split(' ')[0]}
 function isSocialRole(){const r=(S.social&&S.social.role)||'Macey';return myName().toLowerCase()===r.toLowerCase()}
 function isNightsRole(){const r=(S.social&&S.social.nightsRole)||'Crystal';return myName().toLowerCase()===r.toLowerCase()}
@@ -772,7 +772,8 @@ const to=setTimeout(()=>{['tasks','events','msgs'].forEach(k=>S.loaded[k]=true);
  db.doc('settings/todo').onSnapshot(d=>{S.todo=d.exists?d.data():null;draw()},()=>{});
  db.collection('todo').onSnapshot(q=>{const o={};q.docs.forEach(d=>{o[d.id]=d.data()});S.todoDone=o;draw()},()=>{});
  db.doc('settings/daynote').onSnapshot(d=>{S.daynote=d.exists?d.data():null;draw()},()=>{});
- db.doc('settings/team').onSnapshot(d=>{S.team=d.exists?(d.data().people||[]):[];S.notYet=d.exists?(d.data().notYet||[]):[];S.watch=d.exists?(d.data().watch||[]):[];draw()},()=>{});
+ db.doc('settings/team').onSnapshot(d=>{S.team=d.exists?(d.data().people||[]):[];S.notYet=d.exists?(d.data().notYet||[]):[];draw()},()=>{});
+ if(S.owner){db.doc('watch/list').onSnapshot(d=>{S.watch=d.exists?(d.data().names||[]):[];draw()},()=>{})}else if(S.uid){db.doc('watch/'+String(S.uid).toLowerCase()).get().then(d=>{S.iAmW=!!(d.exists&&d.data().w);draw()}).catch(()=>{})}
  db.doc('settings/owner').onSnapshot(d=>{S.ownerId=d.exists?d.data().uid:null;if(S.ownerId)resolveNames([S.ownerId]);if(S.owner&&S.ownerId!==S.uid){db.doc('settings/owner').set({uid:S.uid,at:new Date().toISOString()}).catch(()=>{})}draw()},()=>{});
  if(!S.owner){try{if(ls.get('cc3_seen')!==today()){await db.doc('crew/'+S.uid).set({seen:today(),at:new Date().toISOString()});ls.set('cc3_seen',today())}}catch(e){}}
  db.doc('crewstats/today').onSnapshot(d=>{S.cstats=d.exists?d.data():null;draw()},()=>{});
