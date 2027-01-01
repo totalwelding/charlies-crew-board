@@ -15,19 +15,21 @@ firebase.initializeApp({apiKey:"AIzaSyAhwpD274QsIxuR5-7AGbXWcsKGIgQHkIM",authDom
  const fs=firebase.firestore();const auth=firebase.auth();
  const P=p=>'cc_'+p;
  const db={doc:p=>fs.doc(P(p)),collection:p=>fs.collection(P(p))};
- let members={};let ready=null;
+ let members={};let watchers={};let ready=null;
  function signedIn(){return new Promise(res=>{const u=auth.onAuthStateChanged(x=>{if(x){u();res(x)}else showSignIn()})})}
  function showSignIn(){if(document.getElementById('gsi'))return;const d=document.createElement('div');d.id='gsi';d.style.cssText='position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#0d3b66;color:#fff;font:16px system-ui;text-align:center;padding:24px';d.innerHTML='<div><img src="../icon-192.png" alt="" width="96" height="96" style="border-radius:20px"><h1 style="font-size:28px;margin:16px 0 6px">Charlie\'s Crew</h1><button type="button" id="gsiB" style="font:600 17px system-ui;padding:14px 22px;border:0;border-radius:12px;background:#fff;color:#0d3b66;margin-top:14px;cursor:pointer">Sign in with Google</button><p id="gsiE" style="min-height:1.5em"></p></div>';document.body.appendChild(d);document.getElementById('gsiB').onclick=()=>{const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});auth.signInWithPopup(p).catch(()=>auth.signInWithRedirect(p))}}
  function noAccess(email){const d=document.getElementById('gsi')||document.createElement('div');d.id='gsi';d.style.cssText='position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#0d3b66;color:#fff;font:16px system-ui;text-align:center;padding:24px';d.innerHTML='<div><h1 style="font-size:24px">Not on the crew list yet</h1><p>'+email.replace(/</g,'')+'</p><p>Ask Luke to add you, then reopen the app.</p><button type="button" id="gsiO" style="font:600 16px system-ui;padding:12px 20px;border:0;border-radius:12px;background:#fff;color:#0d3b66">Use a different account</button></div>';document.body.appendChild(d);document.getElementById('gsiO').onclick=()=>auth.signOut().then(()=>location.reload())}
  async function boot(){const u=await signedIn();const email=(u.email||'').toLowerCase();const own=OWNERS.includes(email);
   try{const m=await fs.doc('access/members').get();members=(m.exists&&m.data().members)||{}}catch(e){members={}}
-  if(!own&&!members[email]){noAccess(email);return null}
+  if(own){try{(await fs.collection('cc_watch').get()).forEach(d=>{const x=d.data();if(x&&x.w&&x.name)watchers[d.id]=x.name})}catch(e){}}
+  else if(!members[email]){try{const w=await fs.doc('cc_watch/'+email).get();if(w.exists&&w.data().w)watchers[email]=w.data().name||'Crew'}catch(e){}
+   if(!watchers[email]){noAccess(email);return null}}
   const g=document.getElementById('gsi');if(g)g.remove();
-  return {email,own,name:own?'Luke McClelland':((members[email]&&members[email].name)||u.displayName||'Crew')}}
+  return {email,own,name:own?'Luke McClelland':((members[email]&&members[email].name)||watchers[email]||u.displayName||'Crew')}}
  const shrink=b=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,1000/Math.max(i.width,i.height));const c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',0.72))};i.onerror=rej;i.src=URL.createObjectURL(b)});
  window.claude={use:async k=>{if(!ready)ready=boot();const me=await ready;if(!me)return null;
   if(k==='db')return db;
-  if(k==='user')return {isOwner:async()=>me.own,id:async()=>me.email,profiles:async ids=>{const o={};ids.forEach(i=>{o[i]={name:OWNERS.includes(i)?'Luke McClelland':((members[i]&&members[i].name)||String(i).split('@')[0])}});return o}};
+  if(k==='user')return {isOwner:async()=>me.own,id:async()=>me.email,profiles:async ids=>{const o={};ids.forEach(i=>{o[i]={name:OWNERS.includes(i)?'Luke McClelland':((members[i]&&members[i].name)||watchers[i]||String(i).split('@')[0])}});return o}};
   if(k==='assets')return {upload:async b=>({id:await shrink(b)})};
   return null}};
  // Private chat and feedback stay off until the Firestore rules lock them: cc_private is denied to everyone once they do.

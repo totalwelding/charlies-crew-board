@@ -10,13 +10,13 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/access/members).data.members;
     }
     function member() {
-      return request.auth != null && (owner() || email() in members());
+      return request.auth != null && (owner() || email() in members() || exists(/databases/$(database)/documents/cc_watch/$(email())));
     }
     function guest() {
-      return !owner() && member() && members()[email()].role == 'guest';
+      return !owner() && member() && members().get(email(), {}).get('role', '') == 'guest';
     }
     function manager() {
-      return owner() || (member() && members()[email()].role == 'manager');
+      return owner() || (member() && members().get(email(), {}).get('role', '') == 'manager');
     }
 
     // Who's on the crew: everyone on it can read, only managers change it
